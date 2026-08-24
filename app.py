@@ -1,6 +1,6 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import os, datetime, json
+import os, datetime, json, math
 import hashlib
 import secrets
 from contextlib import contextmanager
@@ -60,6 +60,86 @@ init_db()
 
 def now_iso():
     return datetime.datetime.utcnow().isoformat()
+
+
+# ---------- journey stage ----------
+# The client tracker draws a 5-step stepper:
+#   0 Order Placed  1 Confirmed  2 In Transit  3 Out for Delivery  4 Delivered
+# Pausing an order puts its status back to "pending", which on its own would
+# read as step 1 and rewind the stepper to the top. "maxStage" is a high-water
+# mark that only ever moves forward, so a paused order stays where it got to.
+MAX_STAGE = 4
+
+
+def _point(p):
+    if isinstance(p, dict):
+        lat, lng = p.get("lat"), p.get("lng")
+    elif isinstance(p, (list, tuple)) and len(p) == 2:
+        lat, lng = p[0], p[1]
+    else:
+        return None
+    try:
+        return float(lat), float(lng)
+    except (TypeError, ValueError):
+        return None
+
+
+def _distance_km(a, b):
+    r = 6371.0
+    d_lat = math.radians(b[0] - a[0])
+    d_lng = math.radians(b[1] - a[1])
+    h = (math.sin(d_lat / 2) ** 2
+         + math.cos(math.radians(a[0])) * math.cos(math.radians(b[0])) * math.sin(d_lng / 2) ** 2)
+    return r * 2 * math.atan2(math.sqrt(h), math.sqrt(1 - h))
+
+
+def journey_pct(order):
+    origin = _point(order.get("origin"))
+    dest = _point(order.get("destination"))
+    curr = _point(order.get("currentPosition")) or origin
+    if not origin or not dest or not curr:
+        return 0.0
+    total = _distance_km(origin, dest)
+    if total <= 0:
+        return 0.0
+    remaining = _distance_km(curr, dest)
+    return max(0.0, min(100.0, ((total - remaining) / total) * 100.0))
+
+
+def live_stage(order):
+    """Stage the order is at right now, ignoring where it has already been."""
+    status = order.get("status")
+    if status == "delivered":
+        return 4
+    pct = journey_pct(order)
+    if status == "loading":
+        return 2
+    if status == "in-transit":
+        return 3 if pct >= 75 else 2
+    # Pending. A shipment that already left its origin, or that carries a start
+    # time, has plainly been dispatched — it is paused, not freshly booked.
+    if order.get("startedAt") or pct > 0:
+        return 3 if pct >= 75 else 2
+    return 1
+
+
+def with_stage(order):
+    """Read-only fill-in of maxStage for rows written before the field existed."""
+    reached = order.get("maxStage")
+    if isinstance(reached, int) and not isinstance(reached, bool) and 0 <= reached <= MAX_STAGE:
+        return order
+    order = dict(order)
+    order["maxStage"] = live_stage(order)
+    return order
+
+
+def bump_stage(order):
+    """Advance the high-water mark. Never lowers it — that is the whole point."""
+    reached = order.get("maxStage")
+    if not isinstance(reached, int) or isinstance(reached, bool) or not 0 <= reached <= MAX_STAGE:
+        reached = 0
+    order["maxStage"] = max(reached, live_stage(order))
+    return order["maxStage"]
 
 # ---------- health ----------
 @app.route("/api/health")
@@ -121,6 +201,7 @@ def create_order():
     data.setdefault("weight", "N/A")
     data.setdefault("speed", 50)
     data.setdefault("createdAt", datetime.datetime.utcnow().isoformat() + "Z")
+    bump_stage(data)
 
     with db() as conn:
         with conn.cursor() as cur:
@@ -144,7 +225,7 @@ def list_orders():
                 (limit,)
             )
             rows = cur.fetchall()
-    return jsonify([r[0] for r in rows])
+    return jsonify([with_stage(r[0]) for r in rows])
 
 # ---------- get / track ----------
 @app.route("/api/orders/<order_id>", methods=["GET"])
@@ -155,7 +236,7 @@ def get_order(order_id):
             row = cur.fetchone()
     if not row:
         return jsonify({"error": "Order not found"}), 404
-    return jsonify(row[0])
+    return jsonify(with_stage(row[0]))
 
 # alias that your client example mentioned
 @app.route("/api/track/<order_id>", methods=["GET"])
@@ -207,11 +288,19 @@ def set_status(order_id):
             order["status"] = status
             order["pendingNote"] = pending_note
 
+            # Record how far it got BEFORE reacting to the new status, so a
+            # pause (status -> "pending") cannot roll the journey back.
+            reached = bump_stage(order)
+
             # manage timestamps like your UI does
             if status == "in-transit" and not order.get("startedAt"):
                 order["startedAt"] = now_iso()
             if status == "pending":
-                order["startedAt"] = None
+                # Only a never-dispatched order loses its start time. Pausing a
+                # shipment that is already on its way keeps it, so resuming does
+                # not restart the clock or reset progress.
+                if reached < 2:
+                    order["startedAt"] = None
             if status == "delivered":
                 order["completedAt"] = now_iso()
 
@@ -233,14 +322,20 @@ def set_position(order_id):
 
     with db() as conn:
         with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE orders SET data = jsonb_set(data, '{currentPosition}', %s::jsonb) WHERE id = %s RETURNING id",
-                (json.dumps(current_position), order_id)
-            )
+            cur.execute("SELECT data FROM orders WHERE id = %s FOR UPDATE", (order_id,))
             row = cur.fetchone()
-    if not row:
-        return jsonify({"error": "Order not found"}), 404
-    return jsonify({"ok": True, "currentPosition": current_position})
+            if not row:
+                return jsonify({"error": "Order not found"}), 404
+
+            order = row[0]
+            order["currentPosition"] = current_position
+            # Progress is derived from position, so this is where "Out for
+            # Delivery" gets locked in before a pause can hide it.
+            reached = bump_stage(order)
+
+            cur.execute("UPDATE orders SET data = %s WHERE id = %s", (json.dumps(order), order_id))
+
+    return jsonify({"ok": True, "currentPosition": current_position, "maxStage": reached})
 
 # ---------- delete ----------
 @app.route("/api/orders/<order_id>", methods=["DELETE"])
@@ -270,6 +365,16 @@ def patch_order(order_id):
             for key in ["origin", "destination", "currentPosition", "status", "pendingNote", "speed", "startedAt", "completedAt"]:
                 if key in payload:
                     order[key] = payload[key]
+
+            # maxStage is a high-water mark, so a client may push it forward but
+            # never drag it back.
+            if "maxStage" in payload:
+                try:
+                    claimed = int(payload["maxStage"])
+                except (TypeError, ValueError):
+                    claimed = 0
+                order["maxStage"] = max(order.get("maxStage") or 0, min(MAX_STAGE, max(0, claimed)))
+            bump_stage(order)
 
             cur.execute("UPDATE orders SET data = %s WHERE id = %s", (json.dumps(order), order_id))
 

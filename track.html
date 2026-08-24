@@ -445,7 +445,11 @@ function getStageIdx(order,pct){
   if(order.status==='delivered')      idx=4;
   else if(order.status==='loading')   idx=2;
   else if(order.status==='in-transit')idx=pct>=75?3:2;
-  else                                idx=1; // pending
+  /* Pending, but already away from the origin or carrying a start time: it was
+     dispatched and then held, not freshly booked. Mirrors live_stage() in
+     app.py so an order tracked against an older backend still reads right. */
+  else if(order.startedAt||pct>0)     idx=pct>=75?3:2;
+  else                                idx=1;
   /* Pausing an order sets its status back to 'pending', which on its own reads
      as step 1 and would rewind the whole stepper. maxStage is the high-water
      mark the backend keeps, so a held shipment stays at the step it reached. */
@@ -535,7 +539,11 @@ function syncMarkers(order,fit=false){
     else{planeMk.setLatLng(cl);if(order.status==='in-transit')planeMk.setIcon(mkPlane());}
   }else if(planeMk){map.removeLayer(planeMk);planeMk=null;}
 
-  const pts=order.status==='in-transit'?[ol,cl,dl]:[ol,dl];
+  /* Route through the package's actual position for anything that has left the
+     origin — including a paused shipment, which would otherwise snap back to a
+     straight origin→destination line. */
+  const enRoute=order.status==='in-transit'||getStageIdx(order,calcPct(order))>=2;
+  const pts=enRoute?[ol,cl,dl]:[ol,dl];
   if(!route)route=L.polyline(pts,{color:'#4da6ff',weight:3,opacity:.7,dashArray:'10,7'}).addTo(map);
   else route.setLatLngs(pts);
 
@@ -555,11 +563,13 @@ function calcPct(o){
 
 function renderPanel(o){
   const pct=calcPct(o);
+  const stage=getStageIdx(o,pct);
+  const held=isPaused(o,stage);
 
   const chip=document.getElementById('statusChip');
   chip.className='status-chip status-'+o.status;
   const lbl={pending:'⏳ Pending Pickup','in-transit':'✈ In Transit',loading:'⟳ Loading',delivered:'✓ Delivered'};
-  chip.innerHTML=(lbl[o.status]||o.status.toUpperCase())+(o.pendingNote?` — ${o.pendingNote}`:'');
+  chip.innerHTML=(held?'⏸ On Hold':(lbl[o.status]||o.status.toUpperCase()))+(o.pendingNote?` — ${o.pendingNote}`:'');
 
   document.getElementById('dId').textContent=o.id||'—';
   document.getElementById('dName').textContent=o.customerName||'—';
@@ -571,7 +581,11 @@ function renderPanel(o){
   document.getElementById('progFill').style.width=pct+'%';
 
   let eta='Processing…';
-  if(o.status==='in-transit'){
+  if(held){
+    /* A held shipment has no meaningful ETA — saying "Processing…" implied it
+       was still moving. */
+    eta='On hold';
+  }else if(o.status==='in-transit'){
     const rem=calcDist(o.currentPosition.lat,o.currentPosition.lng,o.destination.lat,o.destination.lng);
     const h=rem/(o.speed||650);
     eta=new Date(Date.now()+h*3600000).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});

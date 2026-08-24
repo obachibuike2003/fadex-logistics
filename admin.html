@@ -795,6 +795,56 @@ function copyToClipboard(text) {
 const SIM_SPEED = 120;
 const UPDATE_INTERVAL_MS = 1000;
 
+/* ── JOURNEY STAGE ──
+   Mirrors live_stage() in app.py and getStageIdx() in track.html. The stepper
+   the client sees is 0 Order Placed · 1 Confirmed · 2 In Transit ·
+   3 Out for Delivery · 4 Delivered. */
+const STAGE_NAMES = ['Order Placed','Confirmed','In Transit','Out for Delivery','Delivered'];
+
+function progressPct(o) {
+  const total = calculateDistance(o.origin[0],o.origin[1],o.destination[0],o.destination[1]);
+  if (!total) return 0;
+  const remaining = calculateDistance(o.currentPosition[0],o.currentPosition[1],o.destination[0],o.destination[1]);
+  return Math.max(0, Math.min(100, ((total-remaining)/total)*100));
+}
+
+function stageOf(o) {
+  if (o.status === 'delivered') return 4;
+  const pct = progressPct(o);
+  if (o.status === 'loading') return 2;
+  if (o.status === 'in-transit') return pct >= 75 ? 3 : 2;
+  if (o.startedAt || pct > 0) return pct >= 75 ? 3 : 2;   // dispatched, then paused
+  return 1;
+}
+
+/* The simulated position only lived in this browser's localStorage, so the
+   public tracker was stuck reading the origin — every shipment sat at 0%, and
+   nothing ever advanced past "In Transit". Push it, throttled so a 1 s tick
+   does not mean a write per second. */
+const POSITION_SYNC_MS = 10000;
+const lastPositionSync = {};
+
+async function pushPosition(order, { force=false }={}) {
+  if (!order || !order.currentPosition) return false;
+  const now = Date.now();
+  if (!force && now - (lastPositionSync[order.id] || 0) < POSITION_SYNC_MS) return false;
+  lastPositionSync[order.id] = now;
+  try {
+    const res = await fetch(`${API_BASE}/orders/${order.id}/position`, {
+      method:'PATCH', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ lat:order.currentPosition[0], lng:order.currentPosition[1] })
+    });
+    if (!res.ok) return false;
+    const body = await res.json().catch(()=>null);
+    if (body && typeof body.maxStage === 'number') {
+      order.maxStage = Math.max(order.maxStage || 0, body.maxStage);
+    }
+    return true;
+  } catch (e) {
+    return false;   // a dropped sync is retried on the next tick
+  }
+}
+
 function startMovementSimulation(orderId) {
   const order = storage.orders.find(o => o.id === orderId);
   if (!order || storage.intervals[orderId]) return;
@@ -809,7 +859,9 @@ function startMovementSimulation(orderId) {
     const remainingKm = calculateDistance(start[0], start[1], end[0], end[1]);
     if (remainingKm <= 0.03) {
       o.currentPosition = end.slice(); o.status = 'delivered'; o.completedAt = new Date().toISOString();
+      o.maxStage = 4;
       clearInterval(storage.intervals[orderId]); delete storage.intervals[orderId];
+      pushPosition(o, { force:true });
       saveOrdersToLocalStorage(); updateOrdersList(); updateSystemStatus();
       showToast(`<i class="fas fa-check-circle" style="color:var(--green)"></i> Order <strong>${o.id}</strong> delivered!`);
       updateMapForOrder(o); return;
@@ -819,6 +871,8 @@ function startMovementSimulation(orderId) {
     const stepKm = kmh * hoursThisTick;
     const fraction = Math.min(stepKm / Math.max(remainingKm, 1e-9), 1);
     o.currentPosition = [start[0] + (end[0]-start[0])*fraction, start[1] + (end[1]-start[1])*fraction];
+    o.maxStage = Math.max(o.maxStage || 0, stageOf(o));
+    pushPosition(o);
     saveOrdersToLocalStorage(); updateOrdersList(); updateSystemStatus();
     updateMapForOrder(o, { fit: false });
   }, UPDATE_INTERVAL_MS);
@@ -854,7 +908,12 @@ async function startDelivery(orderId) {
     body: JSON.stringify({ status:'in-transit' })
   });
   if (!ok) return;
-  order.status = 'in-transit'; order.startedAt = new Date().toISOString();
+  order.status = 'in-transit';
+  /* Resuming a paused shipment keeps its original start time — only a first
+     dispatch sets one. */
+  if (!order.startedAt) order.startedAt = new Date().toISOString();
+  order.pendingNote = null;
+  order.maxStage = Math.max(order.maxStage || 0, stageOf(order));
   saveOrdersToLocalStorage(); updateOrdersList(); updateSystemStatus();
   updateMapForOrder(order, { fit:false });
   startMovementSimulation(orderId);
@@ -864,15 +923,21 @@ async function stopDelivery(orderId) {
   const order = storage.orders.find(o => o.id === orderId); if (!order) return;
   let reason = prompt('Why are you stopping/pausing this order? (Shown to client)');
   if (reason !== null) reason = reason.trim();
+  /* Flush the package's latest position first: the backend locks in the stage
+     reached from that position, so pausing must not race ahead of it. */
+  await pushPosition(order, { force:true });
   const ok = await apiWrite(`${API_BASE}/orders/${order.id}/status`, {
     method:'PATCH', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ status:'pending', pendingNote: reason || null })
   });
   if (!ok) return;
   if (storage.intervals[orderId]) { clearInterval(storage.intervals[orderId]); delete storage.intervals[orderId]; }
-  order.status = 'pending'; order.pendingNote = reason || null; order.startedAt = null;
+  /* startedAt is deliberately kept — a paused shipment has still been dispatched,
+     and clearing it is what used to rewind the client tracker to the top. */
+  order.status = 'pending'; order.pendingNote = reason || null;
+  order.maxStage = Math.max(order.maxStage || 0, stageOf(order));
   saveOrdersToLocalStorage(); updateOrdersList(); updateSystemStatus();
-  showToast(`<i class="fas fa-pause-circle" style="color:var(--yellow)"></i> Order <strong>${orderId}</strong> paused${order.pendingNote?` — ${escapeHtml(order.pendingNote)}`:''}`);
+  showToast(`<i class="fas fa-pause-circle" style="color:var(--yellow)"></i> Order <strong>${orderId}</strong> paused at <strong>${STAGE_NAMES[stageOf(order)]}</strong>${order.pendingNote?` — ${escapeHtml(order.pendingNote)}`:''}`);
 }
 
 async function editPendingNote(orderId) {
@@ -1020,7 +1085,7 @@ function saveOrdersToLocalStorage() {
       destination:{ lat:order.destination[0], lng:order.destination[1], name:order.destinationName||"Destination" },
       currentPosition:{ lat:order.currentPosition[0], lng:order.currentPosition[1] },
       weight:"N/A", createdAt:order.createdAt, startedAt:order.startedAt,
-      completedAt:order.completedAt, speed:order.speed
+      completedAt:order.completedAt, speed:order.speed, maxStage:order.maxStage||0
     };
   });
   localStorage.setItem('orders', JSON.stringify(ordersObj));
@@ -1089,12 +1154,24 @@ async function loadOrdersFromBackend() {
       currentPosition:o.currentPosition?[o.currentPosition.lat??o.origin.lat,o.currentPosition.lng??o.origin.lng]:[o.origin.lat,o.origin.lng],
       speed:o.speed||50, status:o.status||'pending',
       createdAt:o.createdAt||new Date().toISOString(),
-      startedAt:o.startedAt||null, completedAt:o.completedAt||null, pendingNote:o.pendingNote||null
+      startedAt:o.startedAt||null, completedAt:o.completedAt||null, pendingNote:o.pendingNote||null,
+      maxStage:typeof o.maxStage==='number'?o.maxStage:0
     }));
     const byId = new Map();
     for (const o of list) {
       const prev=byId.get(o.id);
       if (!prev||new Date(o.createdAt)>new Date(prev.createdAt)) byId.set(o.id,o);
+    }
+    /* Positions are synced to the backend on a slower beat than the simulation
+       ticks, so for an order still running here the local position is the fresher
+       one — taking the server's would visibly drag the package backwards. */
+    for (const [id, incoming] of byId) {
+      const local = storage.orders.find(o=>o.id===id);
+      if (!local) continue;
+      if (storage.intervals[id] && incoming.status==='in-transit') {
+        incoming.currentPosition = local.currentPosition;
+      }
+      incoming.maxStage = Math.max(incoming.maxStage||0, local.maxStage||0);
     }
     storage.orders = Array.from(byId.values()).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
     updateOrdersList(); updateSystemStatus(); resumeActiveDeliveries();
@@ -1137,6 +1214,7 @@ async function saveOrderToBackend(order) {
       currentPosition:{lat:order.currentPosition[0],lng:order.currentPosition[1]},
       speed:order.speed, status:order.status, createdAt:order.createdAt,
       startedAt:order.startedAt, completedAt:order.completedAt, pendingNote:order.pendingNote,
+      maxStage:order.maxStage||0,
       serviceType:"Fadex Logistics Courier Services", weight:"N/A"
     })
   });
