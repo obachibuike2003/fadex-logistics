@@ -1,10 +1,10 @@
-const CACHE_NAME = 'fadex-shell-v2';
+const CACHE_NAME = 'fadex-shell-v3';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/track.html',
   '/login.html',
-  '/assets/areoplane-logo.png',
+  '/assets/LOGO.jpeg',
   '/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png'
 ];

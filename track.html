@@ -21,7 +21,7 @@
   --navy:#040d1f;--deep:#071332;--mid:#0b1f50;
   --electric:#1d6fff;--sky:#4da6ff;--ice:#a8d8ff;--white:#f0f6ff;
   --glass:rgba(255,255,255,0.04);--border:rgba(77,166,255,0.18);
-  --glow:rgba(29,111,255,0.35);--green:#22c55e;
+  --glow:rgba(29,111,255,0.35);--green:#22c55e;--amber:#fbbf24;
   --ff-head:'Syne',sans-serif;--ff-body:'DM Sans',sans-serif;
 }
 *{margin:0;padding:0;box-sizing:border-box;}
@@ -39,7 +39,8 @@ nav{
 }
 .nav-inner{max-width:1280px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 40px;}
 .logo-wrap{display:flex;align-items:center;gap:12px;text-decoration:none;}
-.logo-icon{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--electric),var(--sky));display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 20px var(--glow);}
+.logo-icon{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--electric),var(--sky));display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 20px var(--glow);overflow:hidden;}
+.logo-icon img{width:100%;height:100%;object-fit:cover;display:block;}
 .logo-name{font-family:var(--ff-head);font-size:20px;font-weight:800;background:linear-gradient(90deg,var(--sky),#fff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
 .logo-tagline{font-size:10px;color:var(--ice);opacity:.7;letter-spacing:1px;text-transform:uppercase;}
 .nav-back{display:flex;align-items:center;gap:8px;color:var(--ice);text-decoration:none;font-family:var(--ff-head);font-size:13px;font-weight:600;opacity:.7;transition:all .2s;padding:8px 18px;border-radius:50px;border:1px solid var(--border);}
@@ -169,6 +170,15 @@ nav{
 }
 @keyframes nodeRipple{0%{transform:scale(.9);opacity:.9;}100%{transform:scale(1.7);opacity:0;}}
 .stage-node.inactive{background:rgba(255,255,255,.03);border:2px solid rgba(77,166,255,.12);color:rgba(168,216,255,.25);}
+/* Held by an admin: the step it reached stays lit, but amber and still rather
+   than blue and pulsing, so it does not read as "still moving". */
+.stage-node.active.paused{
+  background:linear-gradient(135deg,#b45309,var(--amber));
+  border:2.5px solid rgba(251,191,36,.6);
+  box-shadow:0 0 24px rgba(251,191,36,.3);
+}
+.stage-node.active.paused::after,
+.stage-node.active.paused::before{animation:none;border-color:rgba(251,191,36,.28);}
 
 .stage-label{
   margin-top:12px;font-family:var(--ff-head);font-size:11px;font-weight:700;
@@ -176,11 +186,15 @@ nav{
 }
 .stage-label.done{color:var(--green);}
 .stage-label.active{color:var(--sky);}
+.stage-label.active.paused{color:var(--amber);}
 .stage-label.inactive{color:rgba(168,216,255,.28);}
 
 .stage-sub{font-size:10px;margin-top:3px;text-align:center;color:rgba(168,216,255,.35);}
 .stage-sub.done{color:rgba(34,197,94,.6);}
 .stage-sub.active{color:rgba(77,166,255,.6);animation:pulse-opacity 2s ease-in-out infinite;}
+.stage-sub.active.paused{color:rgba(251,191,36,.75);animation:none;}
+.stage-connector.active.paused .stage-connector-fill{background:var(--amber);}
+.stage-connector.active.paused::after{display:none;}
 
 /* ── MAIN LAYOUT ── */
 .tracking-layout{display:grid;grid-template-columns:330px 1fr;gap:20px;}
@@ -292,7 +306,7 @@ nav{
 <nav>
   <div class="nav-inner">
     <a href="client.html" class="logo-wrap">
-      <div class="logo-icon">✈</div>
+      <div class="logo-icon"><img src="assets/LOGO.jpeg" alt="FadEx logo"/></div>
       <div>
         <div class="logo-name">FadEx</div>
         <div class="logo-tagline">You order, we deliver</div>
@@ -427,26 +441,45 @@ const STAGES=[
 ];
 
 function getStageIdx(order,pct){
-  if(order.status==='delivered')return 4;
-  if(order.status==='loading')  return 2;
-  if(order.status==='in-transit')return pct>=75?3:2;
-  return 1; // pending
+  let idx;
+  if(order.status==='delivered')      idx=4;
+  else if(order.status==='loading')   idx=2;
+  else if(order.status==='in-transit')idx=pct>=75?3:2;
+  else                                idx=1; // pending
+  /* Pausing an order sets its status back to 'pending', which on its own reads
+     as step 1 and would rewind the whole stepper. maxStage is the high-water
+     mark the backend keeps, so a held shipment stays at the step it reached. */
+  const reached=Math.round(Number(order.maxStage));
+  if(Number.isFinite(reached))idx=Math.max(idx,Math.min(STAGES.length-1,Math.max(0,reached)));
+  return idx;
+}
+
+/* A pending order sitting past 'Confirmed' is one an admin put on hold. */
+function isPaused(order,active){
+  return order.status==='pending' && active>1;
 }
 
 function renderStages(order,pct){
   const active=getStageIdx(order,pct);
+  const paused=isPaused(order,active);
   let html='';
   STAGES.forEach((s,i)=>{
-    const state=i<active?'done':i===active?'active':'inactive';
-    const ico=state==='done'?'fa-check':s.icon;
+    let state=i<active?'done':i===active?'active':'inactive';
+    const isHeld=paused&&i===active;
+    const ico=state==='done'?'fa-check':isHeld?'fa-pause':s.icon;
+    const sub=isHeld
+      ? '<i class="fas fa-pause" style="font-size:9px"></i> On Hold'
+      : state==='active'
+        ? '<i class="fas fa-circle-notch fa-spin" style="font-size:9px"></i> '+s.sub
+        : s.sub;
     html+=`<div class="stage-item">
-      <div class="stage-node ${state}"><i class="fas ${ico}"></i></div>
-      <div class="stage-label ${state}">${s.label}</div>
-      <div class="stage-sub ${state}">${state==='active'?'<i class="fas fa-circle-notch fa-spin" style="font-size:9px"></i> '+s.sub:s.sub}</div>
+      <div class="stage-node ${state}${isHeld?' paused':''}"><i class="fas ${ico}"></i></div>
+      <div class="stage-label ${state}${isHeld?' paused':''}">${s.label}</div>
+      <div class="stage-sub ${state}${isHeld?' paused':''}">${sub}</div>
     </div>`;
     if(i<STAGES.length-1){
       const cs=i<active?'done':i===active?'active':'';
-      html+=`<div class="stage-connector ${cs}"><div class="stage-connector-fill"></div></div>`;
+      html+=`<div class="stage-connector ${cs}${isHeld?' paused':''}"><div class="stage-connector-fill"></div></div>`;
     }
   });
   document.getElementById('stagesTrack').innerHTML=html;
