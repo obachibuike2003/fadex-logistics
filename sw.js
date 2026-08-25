@@ -1,9 +1,13 @@
-const CACHE_NAME = 'fadex-shell-v3';
+/* Bumped to v4: the shell now includes the shared i18n bundle, and the
+   cache-first fetch handler would otherwise keep serving the old
+   untranslated index.html/track.html to already-installed apps. */
+const CACHE_NAME = 'fadex-shell-v4';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/track.html',
   '/login.html',
+  '/assets/i18n.js',
   '/assets/LOGO.jpeg',
   '/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png'

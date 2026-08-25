@@ -296,6 +296,19 @@ nav{
   .stage-node{width:28px;height:28px;font-size:11px;}
   .stage-connector{margin-top:12px;}
 }
+
+/* ═══ LANG SWITCHER ═══ */
+.nav-right{display:flex;align-items:center;gap:12px;}
+.lang-panel{position:relative;display:flex;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:2px 4px;backdrop-filter:blur(12px);}
+.lang-sel{background:transparent;color:#fff;border:none;border-radius:999px;padding:8px 26px 8px 12px;font-size:13px;font-family:inherit;cursor:pointer;outline:none;appearance:none;-webkit-appearance:none;-moz-appearance:none;max-width:150px;}
+.lang-sel option{color:#0b1f50;background:#fff;}
+.lang-panel::after{content:'🌎';position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:12px;}
+/* RTL languages flip the whole document; keep the nav readable when they do. */
+html[dir="rtl"] .nav-back i{transform:scaleX(-1);}
+@media(max-width:640px){
+  .lang-sel{max-width:104px;padding:8px 24px 8px 8px;font-size:12px;}
+  .nav-back span span{display:none;} /* arrow only, keeps the switcher room */
+}
 </style>
 </head>
 <body>
@@ -309,12 +322,17 @@ nav{
       <div class="logo-icon"><img src="assets/LOGO.jpeg" alt="FadEx logo"/></div>
       <div>
         <div class="logo-name">FadEx</div>
-        <div class="logo-tagline">You order, we deliver</div>
+        <div class="logo-tagline" data-i18n="brand.motto">You order, we deliver</div>
       </div>
     </a>
-    <a href="client.html" class="nav-back">
-      <i class="fas fa-arrow-left"></i><span>&nbsp; Back to Home</span>
-    </a>
+    <div class="nav-right">
+      <div class="lang-panel">
+        <select class="lang-sel" aria-label="Language selector"></select>
+      </div>
+      <a href="client.html" class="nav-back">
+        <i class="fas fa-arrow-left"></i><span>&nbsp; <span data-i18n="nav.back">Back to Home</span></span>
+      </a>
+    </div>
   </div>
 </nav>
 
@@ -322,9 +340,9 @@ nav{
 
   <!-- HEADER -->
   <div class="track-header">
-    <div class="track-badge"><div class="live-dot"></div>&nbsp; Real-Time GPS Tracking</div>
-    <h1>Track Your <span>Package</span></h1>
-    <p>Enter your FadEx tracking number for live shipment status and location.</p>
+    <div class="track-badge"><div class="live-dot"></div>&nbsp; <span data-i18n="track.badge">Real-Time GPS Tracking</span></div>
+    <h1><span data-i18n="track.title_a">Track Your</span> <span data-i18n="track.title_b">Package</span></h1>
+    <p data-i18n="track.subtitle">Enter your FadEx tracking number for live shipment status and location.</p>
   </div>
 
   <!-- SEARCH -->
@@ -332,28 +350,29 @@ nav{
     <div class="search-row">
       <input type="text" class="track-input" id="trackingId"
         placeholder="Enter tracking number — e.g. SWG123456789"
+        data-i18n-attr="placeholder:track.placeholder"
         autocomplete="off" spellcheck="false"/>
       <button class="track-btn" id="trackBtn" onclick="doTrack()">
-        <i class="fas fa-search"></i>&nbsp; Track Package
+        <i class="fas fa-search"></i>&nbsp; <span data-i18n="track.btn">Track Package</span>
       </button>
     </div>
     <p class="search-hint">
       <i class="fas fa-info-circle"></i>&nbsp;
-      Try: SWG123456789 &middot; SWG987654321 &middot; SWG555444333
+      <span data-i18n="track.hint_try">Try:</span> SWG123456789 &middot; SWG987654321 &middot; SWG555444333
     </p>
   </div>
 
   <!-- SCANNING -->
   <div class="scan-overlay" id="scanOverlay">
     <div class="scan-ring"></div>
-    <div class="scan-text">Scanning global network…</div>
+    <div class="scan-text" data-i18n="track.scanning">Scanning global network…</div>
   </div>
 
   <!-- ERROR -->
   <div class="error-box" id="errorBox">
     <div class="error-icon">📦</div>
-    <h3>Tracking Number Not Found</h3>
-    <p>Please double-check your number and try again.</p>
+    <h3 data-i18n="track.err_title">Tracking Number Not Found</h3>
+    <p data-i18n="track.err_desc">Please double-check your number and try again.</p>
   </div>
 
   <!-- RESULTS -->
@@ -362,12 +381,12 @@ nav{
     <!-- Live banner -->
     <div class="live-banner" id="liveBanner">
       <div class="live-pulse"></div>
-      Live tracking active — position updates every 3 s
+      <span data-i18n="track.live_banner">Live tracking active — position updates every 3 s</span>
     </div>
 
     <!-- ════ STAGES BAR ════ -->
     <div class="stages-wrap">
-      <div class="stages-label"><i class="fas fa-route"></i>&nbsp; Shipment Journey</div>
+      <div class="stages-label"><i class="fas fa-route"></i>&nbsp; <span data-i18n="track.journey">Shipment Journey</span></div>
       <div class="stages-track" id="stagesTrack"></div>
     </div>
 
@@ -377,16 +396,16 @@ nav{
       <!-- Panel -->
       <div class="order-panel">
         <div class="status-chip" id="statusChip">—</div>
-        <div class="panel-title"><i class="fas fa-box-open"></i>&nbsp; Shipment Details</div>
-        <div class="detail-row"><span class="dl">Tracking #</span><span class="dv" id="dId">—</span></div>
-        <div class="detail-row"><span class="dl">Recipient</span><span class="dv" id="dName">—</span></div>
-        <div class="detail-row"><span class="dl">Service</span><span class="dv" id="dSvc">—</span></div>
-        <div class="detail-row"><span class="dl">Weight</span><span class="dv" id="dWt">—</span></div>
-        <div class="detail-row"><span class="dl">Origin</span><span class="dv" id="dOrigin">—</span></div>
-        <div class="detail-row"><span class="dl">Destination</span><span class="dv" id="dDest">—</span></div>
-        <div class="detail-row"><span class="dl">Est. Delivery</span><span class="dv" id="dEta">—</span></div>
+        <div class="panel-title"><i class="fas fa-box-open"></i>&nbsp; <span data-i18n="track.details">Shipment Details</span></div>
+        <div class="detail-row"><span class="dl" data-i18n="track.d_id">Tracking #</span><span class="dv" id="dId">—</span></div>
+        <div class="detail-row"><span class="dl" data-i18n="track.d_name">Recipient</span><span class="dv" id="dName">—</span></div>
+        <div class="detail-row"><span class="dl" data-i18n="track.d_svc">Service</span><span class="dv" id="dSvc">—</span></div>
+        <div class="detail-row"><span class="dl" data-i18n="track.d_wt">Weight</span><span class="dv" id="dWt">—</span></div>
+        <div class="detail-row"><span class="dl" data-i18n="track.d_origin">Origin</span><span class="dv" id="dOrigin">—</span></div>
+        <div class="detail-row"><span class="dl" data-i18n="track.d_dest">Destination</span><span class="dv" id="dDest">—</span></div>
+        <div class="detail-row"><span class="dl" data-i18n="track.d_eta">Est. Delivery</span><span class="dv" id="dEta">—</span></div>
         <div class="prog-wrap">
-          <div class="prog-header"><span>Journey Progress</span><span id="dPct">0%</span></div>
+          <div class="prog-header"><span data-i18n="track.progress">Journey Progress</span><span id="dPct">0%</span></div>
           <div class="prog-track"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
         </div>
       </div>
@@ -395,7 +414,7 @@ nav{
       <div class="map-panel">
         <div class="map-badge" id="mapBadge">
           <div class="map-badge-dot"></div>
-          Live GPS
+          <span data-i18n="track.live_gps">Live GPS</span>
         </div>
         <div id="trackMap"></div>
       </div>
@@ -406,6 +425,7 @@ nav{
 </div><!-- /page-wrap -->
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="assets/i18n.js"></script>
 <script>
 /* ── STARFIELD ── */
 (function(){
@@ -431,13 +451,15 @@ const SAMPLES={
   'SWG555444333':{id:'SWG555444333',customerName:'Sarah Williams',serviceType:'Standard International',status:'pending',origin:{lat:40.7128,lng:-74.006,name:'New York JFK'},destination:{lat:18.0179,lng:-76.8099,name:'Spanish Town, Jamaica'},currentPosition:{lat:40.7128,lng:-74.006},weight:'5.2 kg',speed:650}
 };
 
-/* ── STAGES CONFIG ── */
+/* ── STAGES CONFIG ──
+   Labels are i18n keys resolved at render time, so switching language
+   re-labels the stepper without a reload. */
 const STAGES=[
-  {label:'Order Placed',     sub:'Received',       icon:'fa-box'},
-  {label:'Confirmed',        sub:'Verified',        icon:'fa-clipboard-check'},
-  {label:'In Transit',       sub:'En Route',        icon:'fa-plane'},
-  {label:'Out for Delivery', sub:'Final Mile',      icon:'fa-truck'},
-  {label:'Delivered',        sub:'Complete',        icon:'fa-check-double'},
+  {label:'stage.placed',    sub:'stage.sub_received',  icon:'fa-box'},
+  {label:'stage.confirmed', sub:'stage.sub_verified',  icon:'fa-clipboard-check'},
+  {label:'stage.transit',   sub:'stage.sub_enroute',   icon:'fa-plane'},
+  {label:'stage.out',       sub:'stage.sub_finalmile', icon:'fa-truck'},
+  {label:'stage.delivered', sub:'stage.sub_complete',  icon:'fa-check-double'},
 ];
 
 function getStageIdx(order,pct){
@@ -472,13 +494,13 @@ function renderStages(order,pct){
     const isHeld=paused&&i===active;
     const ico=state==='done'?'fa-check':isHeld?'fa-pause':s.icon;
     const sub=isHeld
-      ? '<i class="fas fa-pause" style="font-size:9px"></i> On Hold'
+      ? '<i class="fas fa-pause" style="font-size:9px"></i> '+t('stage.on_hold')
       : state==='active'
-        ? '<i class="fas fa-circle-notch fa-spin" style="font-size:9px"></i> '+s.sub
-        : s.sub;
+        ? '<i class="fas fa-circle-notch fa-spin" style="font-size:9px"></i> '+t(s.sub)
+        : t(s.sub);
     html+=`<div class="stage-item">
       <div class="stage-node ${state}${isHeld?' paused':''}"><i class="fas ${ico}"></i></div>
-      <div class="stage-label ${state}${isHeld?' paused':''}">${s.label}</div>
+      <div class="stage-label ${state}${isHeld?' paused':''}">${t(s.label)}</div>
       <div class="stage-sub ${state}${isHeld?' paused':''}">${sub}</div>
     </div>`;
     if(i<STAGES.length-1){
@@ -527,15 +549,15 @@ function syncMarkers(order,fit=false){
   const dl=[order.destination.lat,order.destination.lng];
   const cl=[order.currentPosition.lat,order.currentPosition.lng];
 
-  if(!origMk)origMk=L.marker(ol,{icon:mkIcon('🏭','#1d6fff',36)}).bindPopup(`<b>Origin</b><br>${fmtP(order.origin)}`).addTo(map);
+  if(!origMk)origMk=L.marker(ol,{icon:mkIcon('🏭','#1d6fff',36)}).bindPopup(`<b>${t('map.origin')}</b><br>${fmtP(order.origin)}`).addTo(map);
   else origMk.setLatLng(ol);
 
-  if(!destMk)destMk=L.marker(dl,{icon:mkIcon('📍','#ef4444',36)}).bindPopup(`<b>Destination</b><br>${fmtP(order.destination)}`).addTo(map);
+  if(!destMk)destMk=L.marker(dl,{icon:mkIcon('📍','#ef4444',36)}).bindPopup(`<b>${t('map.destination')}</b><br>${fmtP(order.destination)}`).addTo(map);
   else destMk.setLatLng(dl);
 
   if(order.status==='in-transit'||order.status==='pending'){
     const ico=order.status==='in-transit'?mkPlane():mkIcon('📦','#6366f1',36);
-    if(!planeMk)planeMk=L.marker(cl,{icon:ico}).bindPopup(`<b>Package</b><br>${order.id}`).addTo(map);
+    if(!planeMk)planeMk=L.marker(cl,{icon:ico}).bindPopup(`<b>${t('map.package')}</b><br>${order.id}`).addTo(map);
     else{planeMk.setLatLng(cl);if(order.status==='in-transit')planeMk.setIcon(mkPlane());}
   }else if(planeMk){map.removeLayer(planeMk);planeMk=null;}
 
@@ -568,8 +590,8 @@ function renderPanel(o){
 
   const chip=document.getElementById('statusChip');
   chip.className='status-chip status-'+o.status;
-  const lbl={pending:'⏳ Pending Pickup','in-transit':'✈ In Transit',loading:'⟳ Loading',delivered:'✓ Delivered'};
-  chip.innerHTML=(held?'⏸ On Hold':(lbl[o.status]||o.status.toUpperCase()))+(o.pendingNote?` — ${o.pendingNote}`:'');
+  const lbl={pending:'⏳ '+t('status.pending'),'in-transit':'✈ '+t('status.transit'),loading:'⟳ '+t('status.loading'),delivered:'✓ '+t('status.delivered')};
+  chip.innerHTML=(held?'⏸ '+t('status.on_hold'):(lbl[o.status]||o.status.toUpperCase()))+(o.pendingNote?` — ${o.pendingNote}`:'');
 
   document.getElementById('dId').textContent=o.id||'—';
   document.getElementById('dName').textContent=o.customerName||'—';
@@ -580,16 +602,18 @@ function renderPanel(o){
   document.getElementById('dPct').textContent=pct.toFixed(1)+'%';
   document.getElementById('progFill').style.width=pct+'%';
 
-  let eta='Processing…';
+  let eta=t('eta.processing');
   if(held){
     /* A held shipment has no meaningful ETA — saying "Processing…" implied it
        was still moving. */
-    eta='On hold';
+    eta=t('eta.on_hold');
   }else if(o.status==='in-transit'){
     const rem=calcDist(o.currentPosition.lat,o.currentPosition.lng,o.destination.lat,o.destination.lng);
     const h=rem/(o.speed||650);
-    eta=new Date(Date.now()+h*3600000).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  }else if(o.status==='delivered'){eta='✓ Delivered';}
+    /* Format the date in the viewer's chosen language too — an English
+       "Mon, Sep 1" next to Nepali labels reads as a bug. */
+    eta=new Date(Date.now()+h*3600000).toLocaleDateString(getLang(),{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  }else if(o.status==='delivered'){eta='✓ '+t('eta.delivered');}
   document.getElementById('dEta').textContent=eta;
 
   renderStages(o,pct);
@@ -612,7 +636,7 @@ function startLive(){
       curOrder.currentPosition={lat:c.lat+(mv/111)*Math.cos(br),lng:c.lng+(mv/(111*Math.cos(c.lat*Math.PI/180)))*Math.sin(br)};
     }else{
       curOrder.currentPosition=d;curOrder.status='delivered';
-      clearInterval(liveTimer);toast('Package delivered! 🎉','success');
+      clearInterval(liveTimer);toast(t('toast.delivered'),'success');
     }
     renderPanel(curOrder);
     syncMarkers(curOrder);
@@ -621,7 +645,7 @@ function startLive(){
 
 async function doTrack(){
   const id=document.getElementById('trackingId').value.trim().toUpperCase();
-  if(!id){toast('Please enter a tracking number.','warning');return;}
+  if(!id){toast(t('toast.enter_number'),'warning');return;}
 
   document.getElementById('resultsSection').style.display='none';
   document.getElementById('errorBox').style.display='none';
@@ -654,6 +678,15 @@ async function doTrack(){
   initMap(order);
   if(order.status==='in-transit')startLive();
 }
+
+/* The stage stepper, status chip and ETA are drawn by JS, so a language
+   switch has to redraw them — i18n.js calls this after applying a language. */
+window.onLangChange=function(){
+  if(curOrder){
+    renderPanel(curOrder);
+    if(map)syncMarkers(curOrder);   // marker popups carry translated titles
+  }
+};
 
 /* Auto-load from ?id= or ?track= param */
 (function(){

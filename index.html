@@ -766,52 +766,7 @@ footer ul li a:hover{opacity:1;color:var(--sky);}
     </ul>
     <div class="nav-actions">
       <div class="lang-panel">
-        <select class="lang-sel" id="langSwitcher" aria-label="Language selector">
-          <option value="en">English</option>
-          <option value="es">Español</option>
-          <option value="fr">Français</option>
-          <option value="de">Deutsch</option>
-          <option value="pt">Português</option>
-          <option value="hi">हिन्दी</option>
-          <option value="ar">العربية</option>
-          <option value="ru">Русский</option>
-          <option value="zh">中文</option>
-          <option value="ja">日本語</option>
-          <option value="ko">한국어</option>
-          <option value="it">Italiano</option>
-          <option value="nl">Nederlands</option>
-          <option value="sv">Svenska</option>
-          <option value="no">Norsk</option>
-          <option value="da">Dansk</option>
-          <option value="fi">Suomi</option>
-          <option value="pl">Polski</option>
-          <option value="tr">Türkçe</option>
-          <option value="el">Ελληνικά</option>
-          <option value="he">עברית</option>
-          <option value="id">Bahasa Indonesia</option>
-          <option value="ms">Bahasa Melayu</option>
-          <option value="th">ไทย</option>
-          <option value="vi">Tiếng Việt</option>
-          <option value="uk">Українська</option>
-          <option value="ro">Română</option>
-          <option value="cs">Čeština</option>
-          <option value="hu">Magyar</option>
-          <option value="bg">Български</option>
-          <option value="hr">Hrvatski</option>
-          <option value="sr">Српски</option>
-          <option value="sk">Slovenčina</option>
-          <option value="sl">Slovenščina</option>
-          <option value="lt">Lietuvių</option>
-          <option value="lv">Latviešu</option>
-          <option value="et">Eesti</option>
-          <option value="mk">Македонски</option>
-          <option value="az">Azərbaycan</option>
-          <option value="bn">বাংলা</option>
-          <option value="ur">اردو</option>
-          <option value="fa">فارسی</option>
-          <option value="sw">Kiswahili</option>
-          <option value="tl">Tagalog</option>
-        </select>
+        <select class="lang-sel" id="langSwitcher" aria-label="Language selector"></select>
       </div>
       <button class="nav-cta" onclick="window.location.href='track.html'">
         Track Package
@@ -910,37 +865,37 @@ footer ul li a:hover{opacity:1;color:var(--sky);}
         <div class="svc-icon">🚀</div>
         <h3 data-i18n="services.express_title">Express Delivery</h3>
         <p data-i18n="services.express_desc">Lightning-fast same-day and next-day delivery with real-time tracking and guaranteed time-definite windows for critical shipments.</p>
-        <a href="#" class="svc-link">Learn more <i class="fas fa-arrow-right"></i></a>
+        <a href="#" class="svc-link"><span data-i18n="services.learn_more">Learn more</span> <i class="fas fa-arrow-right"></i></a>
       </div>
       <div class="svc-card">
         <div class="svc-icon">🌍</div>
         <h3 data-i18n="services.intl_title">International Shipping</h3>
         <p data-i18n="services.intl_desc">Seamless global logistics with customs clearance, duty management, and multi-modal transportation across 195 countries.</p>
-        <a href="#" class="svc-link">Learn more <i class="fas fa-arrow-right"></i></a>
+        <a href="#" class="svc-link"><span data-i18n="services.learn_more">Learn more</span> <i class="fas fa-arrow-right"></i></a>
       </div>
       <div class="svc-card">
         <div class="svc-icon">💊</div>
         <h3 data-i18n="services.med_title">Medical Logistics</h3>
         <p data-i18n="services.med_desc">Temperature-controlled, time-critical delivery for pharmaceuticals and medical devices with full chain-of-custody tracking.</p>
-        <a href="#" class="svc-link">Learn more <i class="fas fa-arrow-right"></i></a>
+        <a href="#" class="svc-link"><span data-i18n="services.learn_more">Learn more</span> <i class="fas fa-arrow-right"></i></a>
       </div>
       <div class="svc-card">
         <div class="svc-icon">🏭</div>
         <h3 data-i18n="services.supply_title">Supply Chain Solutions</h3>
         <p data-i18n="services.supply_desc">End-to-end supply chain management with warehousing, inventory optimization, and last-mile delivery.</p>
-        <a href="#" class="svc-link">Learn more <i class="fas fa-arrow-right"></i></a>
+        <a href="#" class="svc-link"><span data-i18n="services.learn_more">Learn more</span> <i class="fas fa-arrow-right"></i></a>
       </div>
       <div class="svc-card">
         <div class="svc-icon">📡</div>
         <h3 data-i18n="services.digital_title">Digital Tracking</h3>
         <p data-i18n="services.digital_desc">Advanced tracking with real-time GPS monitoring, delivery notifications, and comprehensive analytics dashboard.</p>
-        <a href="#" class="svc-link">Learn more <i class="fas fa-arrow-right"></i></a>
+        <a href="#" class="svc-link"><span data-i18n="services.learn_more">Learn more</span> <i class="fas fa-arrow-right"></i></a>
       </div>
       <div class="svc-card">
         <div class="svc-icon">🔒</div>
         <h3 data-i18n="services.secure_title">Secure Transport</h3>
         <p data-i18n="services.secure_desc">High-security logistics for valuable goods with tamper-evident packaging, GPS tracking, and specialized handling protocols.</p>
-        <a href="#" class="svc-link">Learn more <i class="fas fa-arrow-right"></i></a>
+        <a href="#" class="svc-link"><span data-i18n="services.learn_more">Learn more</span> <i class="fas fa-arrow-right"></i></a>
       </div>
     </div>
   </div>
@@ -1193,6 +1148,7 @@ footer ul li a:hover{opacity:1;color:var(--sky);}
 <!-- Leaflet -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 
+<script src="assets/i18n.js"></script>
 <script>
 /* ═══════ STARFIELD ═══════ */
 (function(){
@@ -1351,31 +1307,9 @@ function showAlert(msg,type){
   setTimeout(()=>{el.style.opacity='0';el.style.transform='translateX(20px)';el.style.transition='.3s';setTimeout(()=>el.remove(),300);},4000);
 }
 
-/* ═══════ i18n (minimal, same as original) ═══════ */
-const TRANSLATIONS={
-  en:{"brand.motto":"You order, we deliver","nav.home":"Home","nav.services":"Services","nav.how":"Process","nav.track":"Track","nav.global":"Global","nav.contact":"Contact","hero.subtitle":"Connecting continents with precision. From critical medical supplies to everyday packages — we deliver on time, every time, across 195+ countries.","hero.countries":"Countries Served","hero.deliveries":"Daily Deliveries","hero.ontime":"% On-Time Rate","services.title":"Built for the Modern Supply Chain","services.subtitle":"Advanced delivery solutions powered by cutting-edge technology and global infrastructure.","services.express_title":"Express Delivery","services.express_desc":"Lightning-fast same-day and next-day delivery with real-time tracking and guaranteed time-definite windows.","services.intl_title":"International Shipping","services.intl_desc":"Seamless global logistics with customs clearance, duty management, and multi-modal transportation across 195 countries.","services.med_title":"Medical Logistics","services.med_desc":"Temperature-controlled, time-critical delivery for pharmaceuticals and medical devices with full chain-of-custody tracking.","services.supply_title":"Supply Chain Solutions","services.supply_desc":"End-to-end supply chain management with warehousing, inventory optimization, and last-mile delivery.","services.digital_title":"Digital Tracking","services.digital_desc":"Advanced tracking with real-time GPS monitoring, delivery notifications, and comprehensive analytics dashboard.","services.secure_title":"Secure Transport","services.secure_desc":"High-security logistics for valuable goods with tamper-evident packaging and specialized handling protocols.","global.title":"Our Global Headquarters","global.subtitle":"Strategic locations enabling seamless worldwide operations.","global.us_name":"United States","global.us_addr":"Washington, DC — North America HQ","global.ops_center":"24/7 Operations Center","global.pl_name":"Poland","global.pl_addr":"Plac Europejski 1, 00-844 Warsaw","global.eu_hub":"European Distribution Hub","tracking.title":"Track Your Shipment","tracking.subtitle":"Real-time GPS precision tracking — know exactly where your package is.","tracking.placeholder":"Enter tracking number (e.g. SWG123456789)","tracking.samples":"Try: SWG123456789 · SWG987654321 · SWG555444333","footer.about_title":"FadEx","footer.about_desc":"Leading the future of global logistics with innovative technology, sustainable practices, and unmatched reliability.","footer.services_title":"Services","footer.support_title":"Support","footer.contact_title":"Contact","footer.express":"Express Delivery","footer.intl":"International Shipping","footer.med":"Medical Logistics","footer.supply":"Supply Chain","footer.track":"Track Package","footer.cs":"Customer Service","footer.guide":"Shipping Guide","footer.claims":"Claims & Returns","footer.support_247":"24/7 Support","footer.local_agents":"Local Agents"},
-  fr:{"brand.motto":"Vous commandez, nous livrons","nav.home":"Accueil","nav.services":"Services","nav.how":"Processus","nav.track":"Suivi","nav.global":"Mondial","nav.contact":"Contact","services.title":"Pour la chaîne d'approvisionnement moderne","global.title":"Nos sièges mondiaux","tracking.title":"Suivez Votre Colis","footer.about_title":"FadEx"},
-  es:{"brand.motto":"Tú pides, nosotros entregamos","nav.home":"Inicio","nav.services":"Servicios","nav.how":"Proceso","nav.track":"Rastrear","nav.global":"Global","nav.contact":"Contacto","services.title":"Para la cadena de suministro moderna","global.title":"Nuestras sedes globales","tracking.title":"Rastrea Tu Envío","footer.about_title":"FadEx"},
-  ar:{"brand.motto":"أنت تطلب، نحن نوصّل","nav.home":"الرئيسية","nav.services":"الخدمات","nav.how":"كيف يعمل","nav.track":"تتبع","nav.global":"عالمي","nav.contact":"تواصل","services.title":"للسلاسل اللوجستية الحديثة","global.title":"مقارنا العالمية","tracking.title":"تتبع شحنتك","footer.about_title":"FadEx"},
-  pt:{"brand.motto":"Você pede, nós entregamos","nav.home":"Início","nav.services":"Serviços","nav.how":"Processo","nav.track":"Rastrear","nav.global":"Global","nav.contact":"Contato","services.title":"Para a cadeia de suprimentos moderna","global.title":"Nossas sedes globais","tracking.title":"Rastreie Sua Remessa","footer.about_title":"FadEx"},
-  hi:{"brand.motto":"आप ऑर्डर करें, हम डिलीवर करें","nav.home":"मुखपृष्ठ","nav.services":"सेवाएँ","nav.how":"प्रक्रिया","nav.track":"ट्रैक","nav.global":"वैश्विक","nav.contact":"संपर्क","services.title":"आधुनिक आपूर्ति श्रृंखला के लिए","global.title":"वैश्विक मुख्यालय","tracking.title":"अपनी शिपमेंट ट्रैक करें","footer.about_title":"FadEx"}
-};
-function getLang(){return localStorage.getItem('lang')||'en';}
-function t(k){const d=TRANSLATIONS[getLang()]||{};return d[k]||TRANSLATIONS.en[k]||k;}
-function applyLang(lang){
-  const d=TRANSLATIONS[lang]||TRANSLATIONS.en;
-  document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.getAttribute('data-i18n');if(d[k])el.textContent=d[k];});
-  document.querySelectorAll('[data-i18n-attr]').forEach(el=>{
-    el.getAttribute('data-i18n-attr').split(';').forEach(pair=>{
-      const[attr,k]=pair.split(':');if(attr&&k&&d[k])el.setAttribute(attr,d[k]);
-    });
-  });
-  document.documentElement.lang=lang;
-  document.documentElement.dir=['ar','fa','he','ur'].includes(lang)?'rtl':'ltr';
-  const sel=document.getElementById('langSwitcher');if(sel)sel.value=lang;
-}
-document.getElementById('langSwitcher')?.addEventListener('change',e=>{localStorage.setItem('lang',e.target.value);applyLang(e.target.value);});
-applyLang(getLang());
+/* ═══════ i18n ═══════
+   Dictionaries and engine now live in assets/i18n.js, shared with
+   track.html so a language chosen on either page applies to both. */
 
 /* ═══════ ALERT CSS (injected) ═══════ */
 (function(){
