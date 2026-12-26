@@ -1307,9 +1307,10 @@ async function downloadReceipt(format='pdf') {
   try { canvas=await html2canvas(wrap,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false}); }
   catch(e) { alert('Export failed. Try again after opening the receipt.'); if(qrImgTemp&&qrHost&&qrCanvas){qrHost.innerHTML='';qrHost.appendChild(qrCanvas);} modal.style.display=prevDisplay||'flex'; return; }
   const imgData=canvas.toDataURL('image/png');
+  const baseName=`${currentReceiptOrderId||'receipt'}_receipt`;
   if (format==='png') {
-    const a=document.createElement('a'); a.href=imgData; a.download=`${window.currentReceiptOrderId||'receipt'}_receipt.png`;
-    document.body.appendChild(a); a.click(); a.remove();
+    const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
+    await exportFile(blob, baseName+'.png', 'image/png');
   } else {
     const {jsPDF}=window.jspdf;
     const pdf=new jsPDF({unit:'mm',format:'a5',orientation:'portrait'});
@@ -1319,10 +1320,40 @@ async function downloadReceipt(format='pdf') {
     const scale=Math.min(availW/imgWmm,availH/imgHmm);
     const drawW=imgWmm*scale,drawH=imgHmm*scale;
     pdf.addImage(imgData,'PNG',(pageW-drawW)/2,(pageH-drawH)/2,drawW,drawH);
-    pdf.save(`${window.currentReceiptOrderId||'receipt'}_receipt.pdf`);
+    const blob=pdf.output('blob');
+    await exportFile(blob, baseName+'.pdf', 'application/pdf');
   }
   if (qrImgTemp&&qrHost&&qrCanvas) { qrHost.innerHTML=''; qrHost.appendChild(qrCanvas); }
   modal.style.display=prevDisplay||'flex';
+}
+
+/* Cross-platform file export.
+   iOS Safari ignores the <a download> attribute and blocks jsPDF .save(), so we
+   use the native Share sheet (Save to Files / Photos) when available, then fall
+   back to a real download on desktop/Android, and finally to opening the file
+   so Safari's own Share/Save still works. */
+async function exportFile(blob, filename, mime){
+  try{
+    const file=new File([blob], filename, {type:mime});
+    if (navigator.canShare && navigator.canShare({files:[file]})){
+      try { await navigator.share({files:[file], title:filename}); return; }
+      catch(err){ if (err && err.name==='AbortError') return; /* else fall through */ }
+    }
+  }catch(e){ /* File ctor / canShare unsupported — fall through */ }
+
+  const url=URL.createObjectURL(blob);
+  const isiOS=/iP(hone|od|ad)/.test(navigator.userAgent)
+    || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const canDownload=('download' in document.createElement('a')) && !isiOS;
+  if (canDownload){
+    const a=document.createElement('a'); a.href=url; a.download=filename;
+    document.body.appendChild(a); a.click(); a.remove();
+  } else {
+    // iOS Safari: open the file; user taps Share → Save to Files.
+    const win=window.open(url,'_blank');
+    if (!win) window.location.href=url;
+  }
+  setTimeout(()=>URL.revokeObjectURL(url), 15000);
 }
 
 function printReceipt() {
