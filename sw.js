@@ -2,7 +2,7 @@
    admin.html/track.html/client.html is never served stale from cache (a stale
    page pointing at the old backend was causing "order does not save"). Static
    assets stay cache-first for speed. */
-const CACHE_NAME = 'fadex-shell-v6';
+const CACHE_NAME = 'fadex-shell-v7';
 const APP_SHELL = [
   '/',
   '/index.html',

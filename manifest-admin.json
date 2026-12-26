@@ -1,6 +1,7 @@
 {
   "name": "FadEx Admin",
   "short_name": "FadEx Admin",
+  "version": "1.1.0",
   "description": "Manage FadEx Logistics orders and deliveries.",
   "start_url": "/admin.html",
   "scope": "/",
