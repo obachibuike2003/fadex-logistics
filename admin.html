@@ -679,13 +679,24 @@ map.on('click', function(e) {
 function generateOrderId() { return 'SWG' + Math.floor(100000000 + Math.random() * 900000000); }
 
 async function geocode(text) {
-  const q = encodeURIComponent(text.trim());
-  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}&email=youremail@example.com`;
-  const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-  if (!res.ok) return null;
-  const data = await res.json();
-  if (!data || !data.length) return null;
-  return { name: text.trim(), lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+  const t = (text || '').trim();
+  if (!t) return null;
+  // 1) Instant local resolve: raw "lat, lng" coordinates or a known airport/city.
+  const local = resolvePlace(t);
+  if (local) return local;
+  // 2) Open-Meteo geocoding API — free, keyless, CORS-enabled, reliable.
+  try {
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(t)}&count=1&language=en&format=json`;
+    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && Array.isArray(data.results) && data.results.length) {
+        const r = data.results[0];
+        return { name: t, lat: parseFloat(r.latitude), lng: parseFloat(r.longitude) };
+      }
+    }
+  } catch (e) { /* network/geocoder failure — fall through */ }
+  return null;
 }
 
 function resolvePlace(text) {
